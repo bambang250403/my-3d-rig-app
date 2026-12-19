@@ -1,0 +1,6 @@
+{
+  "appId": "com.example.rig3d",
+  "appName": "Rig3D",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
