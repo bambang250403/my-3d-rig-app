@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Rig3D Starter</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #1e1e1e; color: #fff; font-family: sans-serif; }
+    #ui {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: rgba(20, 20, 20, 0.9); padding: 12px;
+      display: grid; gap: 8px; border-top: 1px solid #333;
+    }
+    label { font-size: 12px; display: flex; justify-content: space-between; align-items: center; }
+    input[type=range] { width: 65%; }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <label>Root Y <input id="b0" type="range" min="-3.14" max="3.14" step="0.01" value="0" /></label>
+    <label>Spine Z <input id="b1" type="range" min="-1.5" max="1.5" step="0.01" value="0" /></label>
+    <label>Arm Z <input id="b2" type="range" min="-2.5" max="2.5" step="0.01" value="0.5" /></label>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(0, 2.5, 6);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.GridHelper(10, 10));
+    const light = new THREE.DirectionalLight(0xffffff, 2);
+    light.position.set(3, 5, 4);
+    scene.add(light, new THREE.AmbientLight(0x606060));
+
+    // Buat hirarki Bone (mirip dasar meta-rig)
+    const root = new THREE.Bone();
+    const spine = new THREE.Bone();
+    const arm = new THREE.Bone();
+    spine.position.y = 1.5;
+    arm.position.y = 1.5;
+    root.add(spine);
+    spine.add(arm);
+
+    const skeleton = new THREE.Skeleton([root, spine, arm]);
+
+    // Mesh sederhana + Skinning
+    const geom = new THREE.CylinderGeometry(0.25, 0.35, 3, 8, 12);
+    geom.translate(0, 1.5, 0);
+    const pos = geom.attributes.position;
+    const skinIndices = [], skinWeights = [];
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      const idx = Math.floor(Math.min(y / 1.5, 1));
+      const w = (y % 1.5) / 1.5;
+      skinIndices.push(idx, idx + 1, 0, 0);
+      skinWeights.push(1 - w, w, 0, 0);
+    }
+    geom.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
+    geom.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
+
+    const mat = new THREE.MeshStandardMaterial({ color: 0x4fc3f7, wireframe: false });
+    const mesh = new THREE.SkinnedMesh(geom, mat);
+    mesh.add(root);
+    mesh.bind(skeleton);
+    scene.add(mesh, new THREE.SkeletonHelper(mesh));
+
+    // Kontrol UI
+    document.getElementById('b0').oninput = e => root.rotation.y = parseFloat(e.target.value);
+    document.getElementById('b1').oninput = e => spine.rotation.z = parseFloat(e.target.value);
+    document.getElementById('b2').oninput = e => arm.rotation.z = parseFloat(e.target.value);
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    (function animate() {
+      requestAnimationFrame(animate);
+      renderer.render(scene, camera);
+    })();
+  </script>
+</body>
+</html>
